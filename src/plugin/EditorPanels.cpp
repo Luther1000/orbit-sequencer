@@ -315,21 +315,28 @@ private:
 class TracksPage : public PageBase
 {
 public:
-    TracksPage (OrbitProcessor& p, UiState& s) : PageBase (p, s), ctl (p, s)
+    TracksPage (OrbitProcessor& p, UiState& s) : PageBase (p, s), ctl (p, s) {}
+
+    juce::Rectangle<int> instRect (int track) const
     {
-        for (int i = 0; i < kNumTracks; ++i)
-        {
-            auto* c = instCombos.add (new juce::ComboBox());
-            styleCombo (*c);
-            c->onChange = [this, i, c] {
-                int id = c->getSelectedId();
-                if (id == 0) return;
-                int inst = id == 1 ? -1 : id - 2;
-                if (proc.song().tracks[i].instrument != inst)
-                    proc.edit ([&] (Song& s) { s.tracks[i].instrument = inst; });
-            };
-            addAndMakeVisible (c);
-        }
+        int w = getWidth() / kNumTracks;
+        return { track * w + 3, 30, w - 6, 22 };
+    }
+
+    void instrumentMenu (int track)
+    {
+        juce::PopupMenu m;
+        int cur = song().tracks[track].instrument;
+        m.addItem (1, "--- (none)", true, cur < 0);
+        for (int k = 0; k < kMaxInstruments; ++k)
+            if (song().instruments[k].used)
+                m.addItem (k + 2, juce::String (k + 1) + "  " + juce::String::fromUTF8 (song().instruments[k].name)
+                                      + "  (ch " + juce::String (song().instruments[k].channel) + ")", true, cur == k);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (instRect (track))), [this, track] (int r) {
+            if (r <= 0) return;
+            int inst = r == 1 ? -1 : r - 2;
+            proc.edit ([&] (Song& s) { s.tracks[track].instrument = inst; });
+        });
     }
 
     // StepControls
@@ -340,29 +347,7 @@ public:
     void keyPress (int i, const juce::ModifierKeys& m) override { ctl.keyPress (i, m); }
     juce::Colour ledColour (int i) override { return ctl.ledColour (i); }
 
-    void refresh() override
-    {
-        for (int i = 0; i < kNumTracks; ++i)
-        {
-            auto* c = instCombos[i];
-            if (c->isPopupActive()) continue;
-            c->clear (juce::dontSendNotification);
-            c->addItem ("---", 1);
-            for (int k = 0; k < kMaxInstruments; ++k)
-                if (song().instruments[k].used)
-                    c->addItem (juce::String::fromUTF8 (song().instruments[k].name), k + 2);
-            int inst = song().tracks[i].instrument;
-            c->setSelectedId (inst >= 0 && song().instruments[inst].used ? inst + 2 : 1, juce::dontSendNotification);
-        }
-        repaint();
-    }
-
-    void resized() override
-    {
-        auto w = getWidth() / kNumTracks;
-        for (int i = 0; i < kNumTracks; ++i)
-            instCombos[i]->setBounds (i * w + 3, 30, w - 6, 22);
-    }
+    void refresh() override { repaint(); }
 
     juce::Rectangle<int> slotRect (int track, int slot) const
     {
@@ -385,6 +370,17 @@ public:
             g.setColour (i == st.editTrack ? col::lcd : col::lcdDim);
             g.setFont (juce::FontOptions (15.0f, juce::Font::bold));
             g.drawText ("T" + juce::String (i + 1), strip.withHeight (26), juce::Justification::centred);
+
+            // instrument name (click to change)
+            auto ir = instRect (i).toFloat();
+            g.setColour (col::screen.brighter (0.07f));
+            g.fillRoundedRectangle (ir, 3.0f);
+            g.setColour (col::screenLine);
+            g.drawRoundedRectangle (ir, 3.0f, 1.0f);
+            g.setColour (tr.instrument >= 0 ? col::lcd : col::lcdDim);
+            g.setFont (juce::FontOptions (11.0f));
+            juce::String iname = tr.instrument >= 0 && s.instruments[tr.instrument].used ? juce::String::fromUTF8 (s.instruments[tr.instrument].name) : juce::String ("no inst");
+            g.drawFittedText (iname, ir.reduced (3.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
 
             // pattern type / state
             g.setFont (juce::FontOptions (11.0f));
@@ -436,6 +432,7 @@ public:
         int w = getWidth() / kNumTracks;
         int track = juce::jlimit (0, kNumTracks - 1, e.x / w);
         st.editTrack = track;
+        if (instRect (track).contains (e.getPosition())) { instrumentMenu (track); return; }
         for (int sl = 0; sl < kPatternsPerTrack; ++sl)
         {
             if (! slotRect (track, sl).contains (e.getPosition())) continue;
@@ -489,7 +486,6 @@ public:
 
 private:
     TrackStepControls ctl;
-    juce::OwnedArray<juce::ComboBox> instCombos;
 };
 
 //==============================================================================
@@ -742,11 +738,19 @@ public:
             default: s.aux[row - 4] = (uint8_t) juce::jlimit (0, 127, v); break;
         }
     }
-    static void rowRange (int row, int& lo, int& hi)
+    void rowRange (int row, int& lo, int& hi) const
     {
         switch (row)
         {
-            case 0: lo = 0; hi = 127; break;
+            case 0:
+            {
+                // zoom the note graph to the notes in this bar (at least 3 octaves)
+                int mn = 127, mx = 0;
+                if (auto* b = barp()) for (auto& st2 : b->steps) { mn = juce::jmin (mn, (int) st2.note); mx = juce::jmax (mx, (int) st2.note); }
+                lo = juce::jmax (0, (mn / 12) * 12 - 12);
+                hi = juce::jmin (127, juce::jmax (lo + 36, ((mx / 12) + 2) * 12));
+                break;
+            }
             case 1: lo = 1; hi = 127; break;
             case 2: lo = 1; hi = 192; break; // graph range up to 4 steps
             case 3: lo = 0; hi = 47; break;
@@ -1322,8 +1326,8 @@ public:
     {
         auto area = graph.withTrimmedBottom (40).withTrimmedTop (18);
         float cw = area.getWidth() / 16.0f;
-        int lo, hi;
-        rowRange (st.p3Row, lo, hi);
+        if (start) rowRange (st.p3Row, dragLo, dragHi);
+        int lo = dragLo, hi = dragHi;
         auto valueAt = [&] (int y) { float n = 1.0f - juce::jlimit (0.0f, 1.0f, (float) (y - area.getY()) / area.getHeight()); return lo + juce::roundToInt (n * (hi - lo)); };
         auto pos = e.getPosition();
         int step = juce::jlimit (0, 15, (int) ((pos.x - area.getX()) / cw));
@@ -1360,7 +1364,7 @@ private:
     PanelButton *followBtn, *newP3Btn, *newCkBtn;
     juce::Rectangle<int> barStrip, graph, ckGrid;
     juce::Point<int> dragStart;
-    int dragStartStep = -1, dragStartValue = 0;
+    int dragStartStep = -1, dragStartValue = 0, dragLo = 0, dragHi = 127;
     int pendingLoopStart = -1;
     int newRowNote = 60;
     bool ckRowHint = false;
