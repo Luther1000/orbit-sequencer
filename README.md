@@ -27,8 +27,8 @@ Note names follow the hardware manual convention: MIDI note 0 = C 0, so note 60 
 
 ## Install in Ableton Live (Windows)
 
-1. Download `OrbitSequencer-Windows` from the latest build (GitHub → Actions → newest green run → Artifacts),
-   or from Releases, and unzip it.
+1. Download `OrbitSequencer-Windows.zip` from the repo's **Releases** page (release "latest" is rebuilt on every
+   change to `main`) and unzip it.
 2. Copy the folder `Orbit Sequencer.vst3` into `C:\Program Files\Common Files\VST3\`.
 3. In Live: Options → Preferences → Plug-Ins. Turn on **Use VST3 Plug-in System Folders**, then click **Rescan**.
 4. Find **Orbit Sequencer** under Plug-ins → Orbit Audio. Drop it on an empty **MIDI track**.
@@ -72,7 +72,7 @@ cmake --build build --config Release
 ctest --test-dir build -C Release      # engine unit tests
 ```
 
-The GitHub Actions workflow builds the Windows VST3 on every push to `main` and attaches a zip to tagged releases (`v*`).
+The GitHub Actions workflow builds the Windows VST3 on every push to `main` and publishes the zip to the `latest` release (and to a matching release for `v*` tags).
 
 Layout: `src/engine` is the sequencer (plain C++, no JUCE, unit tested in `tests/EngineTests.cpp`);
 `src/plugin` is the JUCE plugin and UI; `tests/HostTest.cpp` loads the built VST3 like a DAW and checks its MIDI output.
