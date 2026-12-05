@@ -561,7 +561,8 @@ public:
         p3Buttons.add (addBtn ("ROT <", [this] { rotate (-1); }));
         p3Buttons.add (addBtn ("ROT >", [this] { rotate (1); }));
         p3Buttons.add (addBtn ("RANDOM", [this] { randomiseRow(); }));
-        p3Buttons.add (addBtn ("BAR > NEXT", [this] { copyBarToNext(); }));
+        p3Buttons.add (addBtn ("COPY BAR", [this] { copyBarToNext(); }));
+        p3Buttons.getLast()->setTooltip ("Copy the selected bar into the next bar (adds a bar if needed)");
         followBtn = addBtn ("FOLLOW", [this] { st.barFollow = ! st.barFollow; });
 
         // ---- CK controls
@@ -1024,14 +1025,14 @@ public:
     {
         auto r = getLocalBounds();
         auto top = r.removeFromTop (26);
-        top.removeFromLeft (150); // name
+        top.removeFromLeft (130); // name
         auto place = [] (juce::Component* c, juce::Rectangle<int>& area, int w) { c->setBounds (area.removeFromLeft (w).reduced (2, 1)); };
 
         // P3 line 1
         auto l1 = top;
-        place (dirBox, l1, 130); place (tbBox, l1, 84); place (barsBox, l1, 74); place (loopSBox, l1, 74); place (loopEBox, l1, 60);
+        place (dirBox, l1, 120); place (tbBox, l1, 80); place (barsBox, l1, 74); place (loopSBox, l1, 74); place (loopEBox, l1, 60);
         place (followBtn, l1, 70);
-        for (auto* b : p3Buttons) place (b, l1, 82);
+        for (auto* b : p3Buttons) place (b, l1, 66);
         // CK line 1
         auto c1 = top;
         place (ckLastBox, c1, 70); place (ckSigBox, c1, 78); place (ckViewBox, c1, 82); place (ckBarsBox, c1, 74); place (ckVeloBox, c1, 96);
@@ -1073,7 +1074,7 @@ public:
         g.setFont (juce::FontOptions (14.0f, juce::Font::bold));
         juce::String title = "T" + juce::String (st.editTrack + 1);
         if (tr.pattern >= 0) title << "  P" << (tr.pattern + 1) << " " << juce::String::fromUTF8 (tr.patterns[tr.pattern].name);
-        g.drawText (title, 4, 0, 146, 26, juce::Justification::centredLeft, true);
+        g.drawText (title, 4, 0, 126, 26, juce::Justification::centredLeft, true);
 
         auto t = type();
         if (t == PatternType::P3) paintP3 (g);
