@@ -1,0 +1,52 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -B build -A x64 -DORBIT_BUILD_TESTS=ON
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Engine tests
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item -Recurse "build/OrbitSequencer_artefacts/Release/VST3/Orbit Sequencer.vst3" dist/
+          Copy-Item "build/OrbitSequencer_artefacts/Release/Standalone/Orbit Sequencer.exe" dist/
+          Copy-Item README.md dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OrbitSequencer-Windows
+          path: dist
+      - name: Attach to release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Compress-Archive -Path dist/* -DestinationPath OrbitSequencer-Windows.zip
+          gh release create "${{ github.ref_name }}" OrbitSequencer-Windows.zip --title "${{ github.ref_name }}" --notes "Windows VST3 build" || gh release upload "${{ github.ref_name }}" OrbitSequencer-Windows.zip --clobber
+
+  linux-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Engine tests (no JUCE needed)
+        run: |
+          cmake -B build -DORBIT_BUILD_PLUGIN=OFF -DORBIT_BUILD_TESTS=ON
+          cmake --build build --parallel
+          ctest --test-dir build --output-on-failure
