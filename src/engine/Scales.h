@@ -20,9 +20,10 @@ inline const ScaleDef* scaleTable (int& count)
         { "locrian",        0b010101101011 },
         { "maj pentatonic", 0b001010010101 },
         { "min pentatonic", 0b010010101001 },
-        { "blues",          0b010011101001 },
+        { "minor blues",    0b010011101001 },
         { "whole tone",     0b010101010101 },
         { "chromatic",      0x0FFF },
+        { "major blues",    0b001010011101 },
     };
     count = (int) (sizeof (scales) / sizeof (scales[0]));
     return scales;
