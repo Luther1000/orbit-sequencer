@@ -14,7 +14,7 @@ It is an original implementation: no hardware vendor code, branding or artwork.
   - Timebases: 1, 2, 4, 8, 16, 32, 64, 2T…64T and Prh (polyrhythm: steps spread evenly across the bar).
   - Per bar: last step, transpose (±60), repeats (1–99), global-bar sync. Bar loops.
   - Aux rows send CC (any number), pitch bend, channel aftertouch or program change.
-  - Gang editing (ctrl-click knobs), slope editing (shift-drag the graph), rotate, randomise, bar copy.
+  - Gang editing (ctrl-click knobs), slope editing (shift-drag the graph), rotate, randomise, COPY BAR, and right-click a bar number to copy / paste / clear that bar.
 - **CK event patterns**: polyphonic event list with drum-grid editing, per-note velocity / length / delay (±half step),
   steps-per-bar, signature and view timebases, 1–64 bars or infinite (play once), muted notes, purge muted.
 - Scene values: global bar length, transpose, force-to-scale (14 scales, pre/post transpose), 16th swing.

@@ -1164,7 +1164,7 @@ public:
         }
         g.setColour (col::textDim);
         g.setFont (juce::FontOptions (9.0f));
-        g.drawText ("lanes: gate / tie / skip / X (click to toggle)      drag bars to set values, shift-drag draws a line, ctrl-click knobs to gang, click a knob to hear its note",
+        g.drawText ("right-click a bar number to copy / paste / clear it      lanes: gate / tie / skip / X      drag bars to set values, shift-drag draws a line, ctrl-click knobs to gang, click a knob to hear its note",
                     flagLane.getX(), flagLane.getBottom() - 2, flagLane.getWidth(), 10, juce::Justification::left);
     }
 
@@ -1251,12 +1251,93 @@ public:
     }
 
     //==========================================================================
+    // Right-click a bar number: copy / paste / clear that bar
+    void barMenu (int bar)
+    {
+        const bool isP3 = type() == PatternType::P3;
+        if (! isP3 && type() != PatternType::CK) return;
+        juce::String n (bar + 1);
+        juce::PopupMenu m;
+        m.addSectionHeader ("Bar " + n);
+        m.addItem (1, "Copy bar " + n);
+        m.addItem (2, "Paste into bar " + n, isP3 ? st.hasP3Bar : st.hasCkBar);
+        m.addItem (3, "Clear bar " + n);
+        juce::Component::SafePointer<PatternPage> safe (this);
+        m.showMenuAsync (juce::PopupMenu::Options(), [safe, bar, isP3] (int r) {
+            if (safe == nullptr || r <= 0) return;
+            if (isP3) safe->p3BarAction (bar, r);
+            else safe->ckBarAction (bar, r);
+        });
+    }
+
+    void p3BarAction (int bar, int action)
+    {
+        auto* p = p3p();
+        if (! p || bar < 0 || bar >= kMaxBars) return;
+        if (action == 1)
+        {
+            if (bar >= p->numBars) return;
+            st.p3BarClip = p->bars[bar];
+            st.hasP3Bar = true;
+            return;
+        }
+        auto clip = st.p3BarClip;
+        bool paste = action == 2;
+        editP3 ([&] (P3Pattern& pat) {
+            auto emptyBar = [&pat] { P3Bar b; for (auto& s : b.steps) s.note = pat.bars[0].steps[0].note; return b; };
+            for (int k = pat.numBars; k < bar; ++k) pat.bars[k] = emptyBar();
+            pat.bars[bar] = paste ? clip : emptyBar();
+            if (bar >= pat.numBars) pat.numBars = (uint8_t) (bar + 1);
+        }, true);
+        st.editBar = bar;
+        st.barFollow = false;
+    }
+
+    void ckBarAction (int bar, int action)
+    {
+        auto* c = ckp();
+        if (! c || bar < 0) return;
+        const int bt = c->barTicks();
+        const int start = bar * bt, end = start + bt;
+        if (action == 1)
+        {
+            st.ckBarClip.clear();
+            for (int i = 0; i < c->numEvents; ++i)
+                if (c->events[i].tick >= start && c->events[i].tick < end)
+                {
+                    auto e = c->events[i];
+                    e.tick -= start;
+                    st.ckBarClip.push_back (e);
+                }
+            st.hasCkBar = true;
+            return;
+        }
+        auto clip = st.ckBarClip;
+        bool paste = action == 2;
+        editCk ([&] (CkPattern& ck) {
+            for (int i = ck.numEvents; --i >= 0;)
+                if (ck.events[i].tick >= start && ck.events[i].tick < end) ck.removeEvent (i);
+            if (paste)
+            {
+                for (auto e : clip) { e.tick += start; ck.addEvent (e); }
+                if (ck.numBars > 0 && bar >= ck.numBars) ck.numBars = bar + 1;
+            }
+        }, paste);
+        st.ckBar = bar;
+        st.barFollow = false;
+    }
+
     void mouseDown (const juce::MouseEvent& e) override
     {
         auto pos = e.getPosition();
         if (barStrip.contains (pos))
         {
             int i = (pos.x - barStrip.getX()) / 26;
+            if (e.mods.isPopupMenu())
+            {
+                barMenu (type() == PatternType::CK ? (st.ckBar / 16) * 16 + i : i);
+                return;
+            }
             if (type() == PatternType::P3)
             {
                 if (e.mods.isShiftDown())

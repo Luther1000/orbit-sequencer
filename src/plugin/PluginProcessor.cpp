@@ -44,6 +44,7 @@ void OrbitProcessor::makeDemoSong (Song& s)
     // Only track 1 plays by default. Ableton merges MIDI channels between tracks, so a second
     // demo track (e.g. drums) would also play through whatever synth listens to this plugin.
     s.tracks[1].instrument = drums;
+    s.tracks[1].active = false; // starts muted
     for (int i = 2; i < kNumTracks; ++i)
         s.tracks[i].instrument = -1;
 }

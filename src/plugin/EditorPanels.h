@@ -45,6 +45,10 @@ struct UiState
     int ckPage = 0;              // when view has more than 16 columns
     int newVelo = 100;           // velocity for new CK notes ("knob A")
     std::vector<uint8_t> patternClipboard;
+    bool hasP3Bar = false;            // bar clipboard (right-click a bar number)
+    orbit::P3Bar p3BarClip;
+    bool hasCkBar = false;
+    std::vector<orbit::CkEvent> ckBarClip; // ticks relative to bar start
 };
 
 // ---- per-page mapping of the 16 encoders / keys ------------------------------------
