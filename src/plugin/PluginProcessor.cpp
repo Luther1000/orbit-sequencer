@@ -41,21 +41,9 @@ void OrbitProcessor::makeDemoSong (Song& s)
         st.velo = (uint8_t) (i % 4 == 0 ? 120 : 90);
     }
 
-    auto& t2 = s.tracks[1];
-    t2.instrument = drums;
-    t2.pattern = 0;
-    auto& d = t2.patterns[0];
-    d.type = PatternType::CK;
-    copyName (d.name, "beat");
-    d.ck.addRow (36); d.ck.addRow (38); d.ck.addRow (42);
-    for (int i = 0; i < 16; ++i)
-    {
-        if (i % 4 == 0) d.ck.addEvent ({ i * 48, 24, 36, 120, false });
-        if (i % 8 == 4) d.ck.addEvent ({ i * 48, 24, 38, 110, false });
-        if (i % 2 == 0) d.ck.addEvent ({ i * 48, 12, 42, (uint8_t) (i % 4 == 2 ? 100 : 70), false });
-    }
-
-    t2.active = true;
+    // Only track 1 plays by default. Ableton merges MIDI channels between tracks, so a second
+    // demo track (e.g. drums) would also play through whatever synth listens to this plugin.
+    s.tracks[1].instrument = drums;
     for (int i = 2; i < kNumTracks; ++i)
         s.tracks[i].instrument = -1;
 }

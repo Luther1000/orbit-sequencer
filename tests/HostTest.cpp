@@ -66,8 +66,9 @@ int main (int argc, char** argv)
     std::cout << "noteOns=" << noteOns << " offs=" << noteOffs << " ch1=" << ch1 << " ch10=" << ch10 << "\n";
     // demo song: bassline 10 notes/bar on ch1, beat 4 kicks + 2 snares + 8 hats per bar on ch10
     EXPECT (ch1 == 20);
-    EXPECT (ch10 == 28);
+    EXPECT (ch10 == 0); // demo drums no longer play by default
     EXPECT (std::abs (noteOns - noteOffs) <= 3);
+    EXPECT (noteOns == 20);
 
     // stop -> all notes released
     ph.playing = false;
